@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>La Feria</title>
+    <style>
+        :root {
+            --rojo: #d62828;
+            --azul: #003049;
+            --dorado: #f77f00;
+            --crema: #eae2b7;
+        }
+
+        /* Bloqueo total de zoom y scroll */
+        html, body {
+            overflow: hidden;
+            position: fixed;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            touch-action: none;
+            background-color: var(--azul);
+            font-family: 'Arial Rounded MT Bold', sans-serif;
+        }
+
+        /* Pantalla de Carga */
+        #loader {
+            position: fixed;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--azul);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.5s ease;
+        }
+
+        .spinner {
+            width: 50px;
+            height: 50px;
+            border: 6px solid var(--crema);
+            border-top: 6px solid var(--dorado);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        /* Contenedor Adaptable */
+        #main-container {
+            width: 100vw;
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: repeating-linear-gradient(45deg, #d62828, #d62828 30px, #b21e1e 30px, #b21e1e 60px);
+        }
+
+        #game-frame {
+            width: 92%;
+            height: 94%; /* Más alto para pantallas pequeñas */
+            background: var(--crema);
+            border: 6px solid var(--dorado);
+            border-radius: 20px;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            padding: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+        }
+
+        .screen {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-around;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .hidden { display: none !important; }
+
+        h1 { color: var(--azul); font-size: 1.4rem; margin: 0; text-align: center; }
+        .instruction { font-size: 0.9rem; color: var(--rojo); font-weight: bold; }
+
+        .play-area {
+            width: 100%;
+            height: 65%;
+            background: white;
+            border: 2px solid var(--azul);
+            border-radius: 12px;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Objetos de Juego */
+        .balloon { width: 38px; height: 48px; background: var(--rojo); border-radius: 50%; position: absolute; transition: 0.9s; }
+        .target { width: 45px; height: 45px; background: radial-gradient(circle, red 20%, white 20%, white 40%, red 40%); border-radius: 50%; position: absolute; transition: 0.7s; }
+        .duck { position: absolute; font-size: 2.2rem; transition: 1s; }
+        
+        .tower { width: 35px; height: 180px; background: #ddd; border: 3px solid var(--azul); position: relative; border-radius: 8px; }
+        .fill { width: 100%; background: linear-gradient(to top, var(--dorado), var(--rojo)); position: absolute; bottom: 0; transition: 0.1s; }
+
+        .wall { background: var(--azul); position: absolute; }
+
+        #final-letter {
+            background: white;
+            padding: 15px;
+            border-radius: 12px;
+            border: 2px solid var(--rojo);
+            line-height: 1.4;
+            color: #333;
+            font-size: 0.95rem;
+            max-height: 95%;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+<body>
+
+<div id="loader">
+    <div class="spinner"></div>
+    <p style="color: var(--crema); margin-top: 15px;">Holi mi niña, cargando feria...</p>
+</div>
+
+<div id="main-container">
+    <div id="game-frame">
+        
+        <div id="s1" class="screen">
+            <h1>Puesto 1: Globos</h1>
+            <p class="instruction">Explota 8 globos</p>
+            <div id="area-1" class="play-area" style="background: #8ecae6;"></div>
+            <b id="c1" style="color:var(--azul);">0/8</b>
+        </div>
+
+        <div id="s2" class="screen hidden">
+            <h1>Puesto 2: Fuerza</h1>
+            <p class="instruction">¡Llega a la campana!</p>
+            <div class="tower"><div id="f2" class="fill" style="height:0%"></div></div>
+            <button style="background:var(--dorado); border:2px solid var(--azul); padding:10px 20px; border-radius:10px; color:white; font-weight:bold;" onpointerdown="hit()">GOLPEAR! 🔨</button>
+        </div>
+
+        <div id="s3" class="screen hidden">
+            <h1>Puesto 3: Puntería</h1>
+            <p class="instruction">Toca el blanco 4 veces</p>
+            <div id="area-3" class="play-area">
+                <div id="t3" class="target" onclick="shoot()"></div>
+            </div>
+            <b id="c3" style="color:var(--azul);">0/4</b>
+        </div>
+
+        <div id="s4" class="screen hidden">
+            <h1>Puesto 4: Laberinto</h1>
+            <p class="instruction">No toques lo azul</p>
+            <div id="maze" class="play-area" onpointermove="mazeMove(event)" ontouchmove="mazeMove(event)">
+                <div id="dot" style="width:18px; height:18px; background:var(--dorado); border-radius:50%; position:absolute; top:5px; left:5px;"></div>
+                <div class="wall" style="top:50px; left:0; width:70%; height:20px;"></div>
+                <div class="wall" style="top:120px; right:0; width:70%; height:20px;"></div>
+                <div id="meta" style="bottom:5px; right:5px; position:absolute; font-size:1.5rem;">🏆</div>
+            </div>
+        </div>
+
+        <div id="s5" class="screen hidden">
+            <h1>Puesto 5: Patitos</h1>
+            <p class="instruction">Busca la estrella ⭐</p>
+            <div id="pond" class="play-area" style="background: #a8dadc;"></div>
+        </div>
+
+        <div id="s6" class="screen hidden">
+            <h1>Puesto 6: El Aro</h1>
+            <p class="instruction">Encesta en la botella</p>
+            <div style="font-size: 3rem;">🍾</div>
+            <div id="hoop" onclick="throwHoop()" style="width:70px; height:25px; border:6px solid var(--dorado); border-radius:50%; transition: 0.5s;"></div>
+        </div>
+
+        <div id="s7" class="screen hidden">
+            <h1>Puesto 7: Final</h1>
+            <div style="font-size: 6rem;" onclick="next('victory')">🎁</div>
+            <p>Toca para abrir</p>
+        </div>
+
+        <div id="sv" class="screen hidden">
+            <div id="final-letter">
+                <p><strong>Mi vida:</strong></p>
+                <p>Hoy quiero decirte que te amo demasiado. Eres súper linda, divina y siempre ante mis ojos serás toda una diosa. Sé que no estamos juntas este 14 de febrero, pero de todas formas quisiera preguntarte esto, porque me parece importante y lindo hacerlo, entonces...</p>
+                <h3 style="color:var(--rojo); text-align:center;">Julieta Valencia, ¿quieres ser mi San Valentín?</h3>
+                <p style="text-align:center; font-weight:bold; margin-top:10px; border-top:1px solid #eee; padding-top:10px;">Espero tu respuesta en el chat. ¡Te amooooooo!</p>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script>
+    window.addEventListener('load', () => {
+        setTimeout(() => {
+            const loader = document.getElementById('loader');
+            loader.style.opacity = '0';
+            setTimeout(() => {
+                loader.style.display = 'none';
+                init(1); // Inicia globos directo
+            }, 500);
+        }, 2500);
+    });
+
+    function next(n) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.add('hidden'));
+        if(n === 'victory') document.getElementById('sv').classList.remove('hidden');
+        else {
+            document.getElementById('s'+n).classList.remove('hidden');
+            init(n);
+        }
+    }
+
+    function init(n) {
+        if(n === 1) {
+            const area = document.getElementById('area-1');
+            area.innerHTML = ''; let count = 0;
+            for(let i=0; i<8; i++) {
+                let b = document.createElement('div'); b.className = 'balloon';
+                b.style.left = Math.random()*70+'%'; b.style.top = Math.random()*70+'%';
+                b.onclick = () => { b.remove(); count++; document.getElementById('c1').innerText = count+'/8'; if(count>=8) next(2); };
+                area.appendChild(b);
+                setInterval(() => { b.style.left = Math.random()*75+'%'; b.style.top = Math.random()*75+'%'; }, 1000);
+            }
+        }
+        if(n === 3) {
+            let hits = 0; const t = document.getElementById('t3');
+            setInterval(() => { t.style.left = Math.random()*70+'%'; t.style.top = Math.random()*70+'%'; }, 850);
+            window.shoot = () => { hits++; document.getElementById('c3').innerText = hits+'/4'; if(hits >= 4) next(4); };
+        }
+        if(n === 5) {
+            const pond = document.getElementById('pond'); pond.innerHTML = '';
+            for(let i=0; i<6; i++) {
+                let d = document.createElement('div'); d.className = 'duck'; d.innerText = "🦆";
+                d.style.left = Math.random()*70+'%'; d.style.top = Math.random()*70+'%';
+                d.onclick = () => { if(i === 2) { d.innerText = "⭐"; setTimeout(() => next(6), 700); } else d.style.opacity = "0.3"; };
+                pond.appendChild(d);
+                setInterval(() => { d.style.left = Math.random()*70+'%'; d.style.top = Math.random()*70+'%'; }, 1100);
+            }
+        }
+    }
+
+    let hFill = 0;
+    function hit() {
+        hFill += 14; document.getElementById('f2').style.height = hFill + '%';
+        if(hFill >= 100) next(3);
+        setTimeout(() => { hFill -= 2; if(hFill<0) hFill=0; }, 200);
+    }
+
+    function mazeMove(e) {
+        e.preventDefault();
+        const rect = document.getElementById('maze').getBoundingClientRect();
+        const dot = document.getElementById('dot');
+        const touch = e.touches ? e.touches[0] : e;
+        let x = touch.clientX - rect.left; let y = touch.clientY - rect.top;
+        dot.style.left = (x - 9) + 'px'; dot.style.top = (y - 9) + 'px';
+        let target = document.elementFromPoint(touch.clientX, touch.clientY);
+        if(target && target.className === 'wall') { dot.style.left = '5px'; dot.style.top = '5px'; }
+        if(target && target.id === 'meta') next(5);
+    }
+
+    function throwHoop() {
+        const hoop = document.getElementById('hoop');
+        hoop.style.transform = "translateY(-140px) scale(0.7)";
+        setTimeout(() => next(7), 600);
+    }
+</script>
+</body>
+</html>
